@@ -3,36 +3,120 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>MNIST / NumPy</title>
+  <title>Neural Net — MNIST from Scratch</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
   <main>
-    <header><h1>MNIST / NumPy</h1><p>Manual forward propagation and backpropagation. No pretrained model.</p></header>
+
+    <!-- ── Header ─────────────────────────────────────────────────────────── -->
+    <header>
+      <div class="header-inner">
+        <div>
+          <div class="header-badge">NumPy · No frameworks</div>
+          <h1>MNIST <span>Neural Net</span></h1>
+          <p>Manual forward propagation &amp; backpropagation — built from scratch.</p>
+        </div>
+        <div class="header-stats">
+          <div class="stat"><strong>784</strong> Input neurons</div>
+          <div class="stat"><strong>10</strong> Output classes</div>
+          <div class="stat"><strong>60 k</strong> Training images</div>
+        </div>
+      </div>
+    </header>
+
+    <!-- ── Main workspace ─────────────────────────────────────────────────── -->
     <section class="workspace">
+
+      <!-- Draw panel -->
       <article class="panel draw-panel">
-        <h2>1. Draw</h2>
-        <canvas id="drawing-canvas" width="280" height="280" aria-label="Drawing area for a handwritten digit"></canvas>
-        <div class="button-row"><button id="predict-button">Predict</button><button id="clear-button">Clear</button></div>
-        <p id="prediction" class="result">Draw one digit.</p>
-        <div id="scores" class="scores"></div>
+        <h2>Draw a digit</h2>
+
+        <div class="canvas-wrapper">
+          <canvas id="drawing-canvas" width="280" height="280"
+                  aria-label="Drawing area for a handwritten digit"></canvas>
+          <div class="canvas-hint" id="canvas-hint">Draw here</div>
+        </div>
+
+        <div class="button-row">
+          <button class="primary"   id="predict-button">Predict</button>
+          <button class="secondary" id="clear-button">Clear</button>
+        </div>
+
+        <!-- Result -->
+        <div class="result-box" id="result-box">
+          <div class="result-placeholder" id="result-placeholder">Draw a digit above, then hit Predict.</div>
+          <div id="result-content" style="display:none">
+            <div class="result-label">Prediction</div>
+            <div class="result-value">
+              <span class="digit" id="result-digit"></span>
+              <span class="conf"  id="result-conf"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Confidence bars -->
+        <div class="confidence-bars" id="confidence-bars"></div>
       </article>
+
+      <!-- Train panel -->
       <article class="panel controls-panel">
-        <h2>2. Train a new model</h2>
-        <p>Uses 12,000 real MNIST images. Weight colours update during actual gradient descent.</p>
-        <label>Learning rate <input id="learning-rate" type="number" min="0.001" max="1" step="0.001" value="0.08"></label>
-        <label>Epochs <input id="epochs" type="number" min="1" max="30" step="1" value="3"></label>
-        <label>Hidden neurons <input id="hidden-size" type="number" min="16" max="512" step="8" value="16"></label>
-        <button id="train-button">Train</button>
-        <p id="training-message" class="status">Ready.</p>
-        <div id="history" class="history"></div>
+        <h2>Train a new model</h2>
+        <p class="desc">Runs on 12,000 real MNIST images. Weight colours update live during gradient descent.</p>
+
+        <div class="form-grid">
+          <div class="field">
+            <label for="learning-rate">Learning rate</label>
+            <input id="learning-rate" type="number" min="0.001" max="1" step="0.001" value="0.08">
+          </div>
+          <div class="field">
+            <label for="epochs">Epochs</label>
+            <input id="epochs" type="number" min="1" max="30" step="1" value="3">
+          </div>
+          <div class="field" style="grid-column: 1 / -1">
+            <label for="hidden-size">Hidden neurons</label>
+            <input id="hidden-size" type="number" min="16" max="512" step="8" value="16">
+          </div>
+        </div>
+
+        <button class="primary" id="train-button">Start Training</button>
+
+        <div class="status-row">
+          <div class="spinner" id="spinner"></div>
+          <p id="training-message">Ready.</p>
+        </div>
+
+        <div class="history" id="history"></div>
       </article>
+
     </section>
+
+    <!-- ── Network visualisation ───────────────────────────────────────────── -->
     <section class="panel network-panel">
-      <div class="network-heading"><div><h2>3. Learned network</h2><p id="network-description">Loading active model weights…</p></div><div class="legend"><span class="positive">Positive weight</span><span class="negative">Negative weight</span><span class="activation">Activation</span></div></div>
-      <div id="network-view" aria-live="polite"></div>
-      <p class="network-note">Input is grouped into 16 spatial MNIST regions. Lines are real learned weights, coloured by sign and strength. For hidden layers of 24 or fewer, every hidden neuron is shown; larger layers use the calculated input-to-output influence map.</p>
+      <div class="network-heading">
+        <div>
+          <h2>Learned network weights</h2>
+          <p id="network-description">Loading active model weights…</p>
+        </div>
+        <div class="legend">
+          <div class="legend-item"><div class="legend-dot positive"></div>Positive weight</div>
+          <div class="legend-item"><div class="legend-dot negative"></div>Negative weight</div>
+          <div class="legend-item"><div class="legend-dot activation"></div>Activation</div>
+          <div class="legend-item"><div class="legend-dot pulse-dot"></div>Signal pulse</div>
+        </div>
+      </div>
+      <div id="network-view" aria-live="polite">
+        <canvas id="net-canvas" aria-label="Live network visualisation"></canvas>
+      </div>
+      <p class="network-note">
+        Input is grouped into 16 spatial MNIST regions. Lines show real learned weights, coloured by sign and scaled by magnitude.
+        Pulses animate the forward pass after each prediction. Hidden layers of ≤24 neurons are shown individually; larger layers use the combined input-to-output influence map.
+      </p>
     </section>
+
   </main>
   <script src="{{ url_for('static', filename='app.js') }}"></script>
 </body>
